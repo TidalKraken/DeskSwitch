@@ -1,0 +1,13 @@
+Package: deskswitch
+Version: 0.6.0-1
+Architecture: all
+Section: gnome
+Priority: optional
+Maintainer: DeskSwitch <deskswitch@localhost>
+Conflicts: deskscenes
+Replaces: deskscenes
+Depends: gir1.2-xdp-1.0, gir1.2-gdkpixbuf-2.0, python3 (>= 3.8), python3-gi, gir1.2-adw-1 (>= 1.4), gir1.2-gtk-4.0 (>= 4.8), dconf-cli, gsettings-desktop-schemas
+Recommends: xdg-desktop-portal, xdg-desktop-portal-gnome
+Description: Save and restore named GNOME desktop scenes
+ Capture desktop preferences and GNOME Shell extension settings
+ with optional screenshot previews and a one-step undo.

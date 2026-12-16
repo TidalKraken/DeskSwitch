@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.deskswitch.Local</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <name>DeskSwitch</name>
+  <summary>Save and restore GNOME desktop layouts</summary>
+  <description><p>Save your GNOME desktop preferences, wallpaper and extension choices together in named scenes. Review missing extensions, edit individual selections and add screenshot previews before switching layouts.</p></description>
+  <launchable type="desktop-id">io.github.deskswitch.Local.desktop</launchable>
+  <provides><binary>deskswitch</binary></provides>
+  <releases>
+    <release version="0.6.0" date="2026-12-16"/>
+    <release version="0.5.0" date="2026-12-16"/>
+    <release version="0.4.1" date="2026-12-16"/>
+    <release version="0.4.0" date="2026-12-16"/>
+    <release version="0.3.1" date="2026-12-16"/>
+    <release version="0.3.0" date="2026-12-16"/>
+    <release version="0.2.0" date="2026-12-16"/>
+  </releases>
+</component>

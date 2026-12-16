@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DeskSwitch
+Comment=Save and restore GNOME desktop layouts
+Exec=deskswitch
+Icon=io.github.deskswitch.Local
+Terminal=false
+Categories=GNOME;GTK;Settings;DesktopSettings;
+Keywords=Layout;Scene;Extensions;Wallpaper;
+StartupNotify=true
