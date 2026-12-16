@@ -1,19 +1,32 @@
 # DeskSwitch
 
-Launch DeskSwitch from the application menu or run deskswitch in your GNOME session. Requires system Python 3 with PyGObject, GTK 4.8+, libadwaita 1.4+, dconf-cli and a screenshot portal for previews.
+![A GNOME desktop with a centered dock and an ultrawide blue and orange wallpaper](desktop.png)
 
-Save your starting scene first. Change a desktop preference, save another scene, then restore the first. Undo Restore keeps one previous configuration.
+DeskSwitch saves your GNOME desktop as a named scene so you can try a new dock, theme or extension setup and get back to the one you liked. Keep a minimal layout for presentations and a keyboard-driven setup for work, then pick the one you need from a gallery of screenshots.
 
-Scenes live in ~/.local/share/deskscenes by default. Keep them private. Screenshots and extension preferences can contain sensitive information. The screenshot portal may keep its own copy.
+[Download DeskSwitch for GNOME](https://github.com/TidalKraken/DeskSwitch/releases/latest)
 
-Restore replaces the entire /org/gnome/shell/extensions/ dconf subtree. Extension preferences stored elsewhere are outside its scope. Themes, wallpaper files and extensions must remain installed. Open windows and monitor positions are excluded. Some changes need a new login.
+## Try your first scene
 
-The old data folder is retained for compatibility. Use the camera button to update a preview without overwriting settings. Screenshots are gallery previews only.
-Open Extensions on a scene to search and change selections. Save updates only the scene. Restore applies the changes. Missing extensions must be installed separately.
-Select a tile to expand the scene and access its controls. Click All scenes or press Escape to return to the gallery.
-After capture, the preview picker opens in Pictures/Screenshots. Press Enter to use the selected image or choose another. No window helper is required.
+1. Click **Save Scene**, give your current setup a name and optionally add a screenshot.
+2. Change your wallpaper or dock settings and save a second scene.
+3. Select a preview and click **Restore** to switch back. **Undo Restore** brings back the settings from just before your last switch.
 
-## Build and install on Ubuntu or Zorin OS
+Open **Extensions** on a scene to change its selections or check for missing extensions. Edits take effect when you restore the scene.
+
+## What gets restored
+
+DeskSwitch saves wallpaper paths, appearance preferences, shortcuts, workspace settings and GNOME Shell extension selections. Restoring a scene replaces the entire `/org/gnome/shell/extensions/` dconf subtree. Extensions that store preferences elsewhere may need separate configuration.
+
+Keep themes, extensions and wallpaper files installed. Some changes require a new login. Screenshots are previews only. Open windows and monitor positions are outside the scope of a scene.
+
+Scenes and previews stay in `~/.local/share/deskscenes` by default. Keep this folder private because screenshots and extension preferences can contain sensitive information.
+
+## Install on Ubuntu or Zorin OS
+
+Download the Debian package from the release page and open it in your software installer. Launch **DeskSwitch** from the applications menu.
+
+## Build from source
 
 ```sh
 sudo apt install dpkg python3-gi gir1.2-gdkpixbuf-2.0
@@ -21,4 +34,4 @@ sh build.sh
 sudo apt install ./deskswitch_0.6.0-1_all.deb
 ```
 
-To run from source with the runtime dependencies listed in `control`, use `/usr/bin/python3 deskswitch.py`.
+With the dependencies in `control` installed, run `/usr/bin/python3 deskswitch.py` in a GNOME session to launch directly from source.
