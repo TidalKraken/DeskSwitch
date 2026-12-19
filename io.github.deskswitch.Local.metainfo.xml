@@ -8,6 +8,7 @@
   <launchable type="desktop-id">io.github.deskswitch.Local.desktop</launchable>
   <provides><binary>deskswitch</binary></provides>
   <releases>
+    <release version="0.7.0" date="2026-12-19"/>
     <release version="0.6.0" date="2026-12-16"/>
     <release version="0.5.0" date="2026-12-16"/>
     <release version="0.4.1" date="2026-12-16"/>

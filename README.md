@@ -31,7 +31,15 @@ Download the Debian package from the release page and open it in your software i
 ```sh
 sudo apt install dpkg python3-gi gir1.2-gdkpixbuf-2.0
 sh build.sh
-sudo apt install ./deskswitch_0.6.0-1_all.deb
+sudo apt install ./deskswitch_0.7.0-1_all.deb
 ```
 
 With the dependencies in `control` installed, run `/usr/bin/python3 deskswitch.py` in a GNOME session to launch directly from source.
+
+## Move a scene to another computer
+
+Select a scene and click **Export Layout…**. Save the .deskswitch file, optionally including its screenshot. Copy it to the other computer, open DeskSwitch 0.7 or later and click **Import**. Review missing extensions and give the scene a name. Import creates a separate copy. Click **Restore** when ready.
+
+The archive includes GNOME settings, extension selections and preferences, and available local JPEG or PNG wallpapers up to 32 MiB and 40 megapixels each. Keep both computers on compatible GNOME versions. Install extensions, fonts and themes separately. Settings that refer to other local files may need adjustment.
+
+Files are unencrypted. Extension preferences can include private information or commands. Only restore layouts from trusted sources.

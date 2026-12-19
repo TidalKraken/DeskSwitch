@@ -132,6 +132,121 @@ def image_files():
         return {p for p in screenshots().glob('*.png') if not p.is_symlink()}
     except OSError: return set()
 
+import tempfile, zipfile, re
+
+WALLS={'desktop.background/picture-uri':'light','desktop.background/picture-uri-dark':'dark'}
+LIMIT=32*1024*1024
+
+def picture(data):
+    if data.startswith(b'\x89PNG\r\n\x1a\n'): fmt='png'
+    elif data.startswith(b'\xff\xd8\xff'): fmt='jpeg'
+    else: raise ValueError('Expected a PNG or JPEG image')
+    loader=GdkPixbuf.PixbufLoader.new_with_type(fmt)
+    large=[]
+    def size(obj,w,h):
+        if w*h>40000000:
+            large.append(True)
+            obj.set_size(1,1)
+    loader.connect('size-prepared',size)
+    loader.write(data)
+    loader.close()
+    if large or not loader.get_pixbuf(): raise ValueError('Invalid or oversized image')
+    return fmt
+
+def bundle(p,preview=True):
+    scene=read(p)
+    files={}
+    skipped=[]
+    for key,slot in WALLS.items():
+        raw=scene['values'].pop(key,None)
+        if not raw: continue
+        uri=GLib.Variant.parse(GLib.VariantType.new('s'),raw,None,None).unpack()
+        if not uri: continue
+        try:
+            path=Gio.File.new_for_uri(uri).get_path()
+            if not path or not Path(path).is_file(): raise ValueError()
+            with open(path,'rb') as f: data=f.read(LIMIT+1)
+            if len(data)>LIMIT: raise ValueError()
+            picture(data)
+            files[slot]=data
+        except (OSError,ValueError,GLib.Error): skipped.append(slot)
+    if preview and p.with_suffix('.png').exists():
+        files['preview.png']=p.with_suffix('.png').read_bytes()
+    files['scene.json']=json.dumps(dict(format='DeskSwitch',version=1,scene=scene)).encode()
+    if len(files['scene.json'])>8*1024*1024 or any(len(x)>LIMIT for x in files.values()):
+        raise ValueError('Scene exceeds export size limits')
+    return files,skipped
+
+def write_bundle(path,files):
+    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+        tmp=Path(f.name)
+    try:
+        with zipfile.ZipFile(tmp,'w') as archive:
+            for key,data in files.items(): archive.writestr(key,data)
+        tmp.replace(path)
+    finally: tmp.unlink(missing_ok=True)
+
+def unpack(path):
+    if path.stat().st_size>110*1024*1024: raise ValueError('Layout file is too large')
+    with zipfile.ZipFile(path) as z:
+        names=z.namelist()
+        if ('scene.json' not in names or len(set(names))!=len(names)
+            or set(names)-{'scene.json','preview.png','light','dark'}
+            or any(x.file_size>LIMIT for x in z.infolist())
+            or z.getinfo('scene.json').file_size>8*1024*1024):
+            raise ValueError('Invalid DeskSwitch archive')
+        doc=json.loads(z.read('scene.json'))
+        if doc['format']!='DeskSwitch' or doc['version']!=1: raise ValueError('Unsupported layout version')
+        scene=doc['scene']
+        files={n:z.read(n) for n in names if n!='scene.json'}
+    for n,data in files.items():
+        if picture(data)!='png' and n=='preview.png': raise ValueError('Expected PNG preview')
+    values=scene['values']
+    if not isinstance(scene['name'],str) or not 1<=len(scene['name'].strip())<=70:
+        raise ValueError('Invalid scene name')
+    if not isinstance(scene['saved'],str) or not isinstance(scene['extensions'],str):
+        raise ValueError('Invalid scene metadata')
+    if not isinstance(scene.get('defaults',[]),list) or not all(isinstance(x,str) for x in scene.get('defaults',[])):
+        raise ValueError('Invalid defaults')
+    if not all(isinstance(v,str) for v in scene.get('catalog',{}).values()):
+        raise ValueError('Invalid extension catalog')
+    if not {ON,OFF,BLOCK}<=values.keys() or values.keys() & WALLS.keys():
+        raise ValueError('Invalid scene settings')
+    if scene['extensions']:
+        config=GLib.KeyFile()
+        config.load_from_data(scene['extensions'],len(scene['extensions'].encode()),GLib.KeyFileFlags.NONE)
+        for group in config.get_groups()[0]:
+            if group!='/' and any(part in ('','.','..') for part in group.split('/')):
+                raise ValueError('Invalid extension group')
+            for key in config.get_keys(group)[0]:
+                if '/' in key: raise ValueError('Invalid extension key')
+                GLib.Variant.parse(None,config.get_value(group,key),None,None)
+    known={n:o.get_value(k).get_type() for n,o,k in settings()}
+    skipped=sorted(values.keys()-known.keys())
+    for n in skipped: del values[n]
+    for n,value in values.items(): GLib.Variant.parse(known[n],value,None,None)
+    states(scene)
+    return scene,files,skipped
+
+def install_scene(scene,files):
+    p=ROOT/('scene-'+uuid.uuid4().hex+'.json')
+    created=[]
+    try:
+        for key,slot in WALLS.items():
+            if slot in files:
+                dest=p.with_suffix('.'+slot+'.'+picture(files[slot]))
+                created.append(dest)
+                dest.write_bytes(files[slot])
+                scene['values'][key]=GLib.Variant('s',dest.as_uri()).print_(True)
+        if 'preview.png' in files:
+            created.append(p.with_suffix('.png'))
+            created[-1].write_bytes(files['preview.png'])
+        save(p,scene)
+    except Exception:
+        for f in created: f.unlink(missing_ok=True)
+        raise
+    return p
+
 class PreviewFrame(Gtk.AspectFrame):
     def do_get_request_mode(self):
         return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
@@ -157,6 +272,7 @@ class App(Adw.Application):
         self.toast.set_child(box)
         bar=Adw.HeaderBar()
         bar.pack_end(button('Save Scene',self.create,'suggested-action'))
+        bar.pack_end(button("Import",self.transfer))
         self.undo=button('Undo Restore',lambda:self.confirm(ROOT/'backup.json'))
         bar.pack_start(self.undo)
         box.append(bar)
@@ -207,6 +323,7 @@ class App(Adw.Application):
             b.set_tooltip_text(tip)
             row.append(b)
         info.append(button('Extensions',lambda:self.manage(p)))
+        info.append(button("Export Layout…",lambda:self.transfer(p)))
         info.append(row)
         view=Gtk.ScrolledWindow(child=Adw.Clamp(child=pane,maximum_size=740,valign=Gtk.Align.START),hscrollbar_policy=Gtk.PolicyType.NEVER)
         keys=Gtk.EventControllerKey()
@@ -398,6 +515,57 @@ class App(Adw.Application):
             except GLib.Error: finish()
             return False
         GLib.timeout_add(650,request)
+    def transfer(self,p=None):
+        exporting=p is not None
+        chooser=Gtk.FileChooserNative.new('Export scene' if exporting else 'Import scene',self.win,
+            Gtk.FileChooserAction.SAVE if exporting else Gtk.FileChooserAction.OPEN,
+            'Export' if exporting else 'Import','Cancel')
+        self.transfer_dialog=chooser
+        filt=Gtk.FileFilter()
+        filt.set_name('DeskSwitch layouts')
+        filt.add_pattern('*.deskswitch')
+        chooser.add_filter(filt)
+        if exporting:
+            name=re.sub(r'[^\w -]','_',read(p)['name'])
+            chooser.set_current_name(name+'.deskswitch')
+        def picked(dialog,response):
+            try:
+                if response!=Gtk.ResponseType.ACCEPT: return
+                local=dialog.get_file().get_path()
+                if not local: raise ValueError('Choose a local folder')
+                path=Path(local)
+                if exporting:
+                    if path.suffix!='.deskswitch':
+                        path=path.with_name(path.name+'.deskswitch')
+                        if path.exists(): raise ValueError('That layout already exists. Choose another name.')
+                    files,skipped=bundle(p)
+                    check=Gtk.CheckButton(label='Include screenshot preview',active=False)
+                    warning='Extension preferences can contain private data. Share this file only with people you trust.'
+                    if skipped: warning+=' Skipped unavailable or unsupported wallpaper: '+', '.join(skipped)+'.'
+                    def export():
+                        if not check.get_active(): files.pop('preview.png',None)
+                        write_bundle(path,files)
+                        self.say('Exported '+path.name)
+                    self.dialog('Export layout?',warning,'Export',export,check if 'preview.png' in files else None)
+                else:
+                    scene,files,skipped=unpack(path)
+                    missing=[u for u,on in states(scene).items() if on and u not in inventory_cache]
+                    message='Only import files you trust. This adds a new scene without changing the desktop.'
+                    if missing: message+='\n\nMissing extensions: '+', '.join(missing[:6])
+                    if skipped: message+=f'\nSkipped {len(skipped)} unavailable settings.'
+                    entry=Gtk.Entry(text=scene['name'],max_length=70)
+                    def commit():
+                        if not entry.get_text().strip(): raise ValueError('Enter a name')
+                        scene['name']=entry.get_text().strip()
+                        install_scene(scene,files)
+                        self.refresh()
+                        self.say('Scene imported')
+                    self.dialog('Import layout?',message,'Import',commit,entry)
+            except Exception as e: self.say('Layout error: '+str(e)[:160])
+            finally: dialog.destroy()
+        inventory_cache=inventory() if not exporting else {}
+        chooser.connect('response',picked)
+        chooser.show()
     def manage(self,p):
         scene=read(p)
         installed=inventory()
